@@ -1,0 +1,19 @@
+services:
+  localstack:
+    image: localstack/localstack:3.5
+    container_name: localstack-lab
+    ports:
+      - "4566:4566"       # Edge port - todas as APIs da AWS simulada
+      - "4510-4559:4510-4559"
+    environment:
+      - SERVICES=ec2,s3,iam,sts
+      - DEBUG=0
+      - PERSISTENCE=0
+    volumes:
+      - "./.localstack-data:/var/lib/localstack"
+      - "/var/run/docker.sock:/var/run/docker.sock"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
