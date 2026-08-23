@@ -1,91 +1,82 @@
-# HomeLab — MikroTik RB760iGS (hEX S)
+# aws-terraform-localstack-lab
 
-Documentação da configuração do roteador de homelab, usado como ambiente de testes antes de qualquer mudança em produção.
+Infraestrutura AWS modularizada em Terraform (VPC, EC2, S3, IAM, Security Groups), provisionada e validada localmente contra o LocalStack antes de qualquer custo em nuvem real.
 
-## Informações do equipamento
+## Arquitetura
 
-| Item | Valor |
-|---|---|
-| Modelo | RB760iGS (hEX S) |
-| Identity | HomeLab |
-| IP de gestão | 192.168.88.1 |
-| RouterOS (atual) | 6.49.20 (stable) |
-| RouterOS (original) | 6.48.6 (long-term) |
+A infraestrutura é dividida em cinco módulos, cada um responsável por um domínio:
 
-## Histórico de mudanças
+modules/
+- network/    VPC, subnets, internet gateway, route table
+- security/   Security groups
+- storage/    Bucket S3 (versionado, criptografado, acesso público bloqueado)
+- iam/        Role e instance profile da EC2
+- compute/    Instância EC2
 
-### 2026-08-19 — Atualização do RouterOS
-- Atualizado de **6.48.6 → 6.49.20** via Winbox (Check For Updates → Download&Install), channel `stable`.
-- Changelog incluía correção de uma questão de segurança em serviço, além de melhorias de estabilidade em Ethernet e mac-server.
-- Backup realizado antes da atualização.
+Um main.tf na raiz orquestra os módulos, passando outputs de um como inputs de outro.
 
-### 2026-08-19 — SNMP (monitoramento via Zabbix)
-Objetivo: permitir coleta de métricas (CPU, memória, tráfego) via Zabbix, com segurança adequada (SNMPv3).
+### Por que essa ordem: network -> security/storage -> iam -> compute
 
-```
-/snmp
-set enabled=yes contact="Luciano" location="HomeLab"
+A ordem reflete a dependência real entre os recursos:
 
-/snmp community
-add name=v3only authentication-protocol=SHA1 authentication-password=<AUTH_PASSWORD> encryption-protocol=AES encryption-password=<PRIV_PASSWORD> security=private
-```
+1. network primeiro: VPC e subnets são a base sobre a qual tudo o resto se apoia.
+2. security e storage: security groups dependem da VPC; o bucket S3 não depende de compute.
+3. iam: a role e a policy referenciam o bucket já criado.
+4. compute: a instância EC2 consome tudo isso, entra na subnet certa, usa o security group certo, assume a role certa.
 
-- Community padrão `public` (SNMPv1/v2c, sem autenticação, `security=none`, aberta a `::/0`) foi **desabilitada**:
-```
-/snmp community disable 0
-```
-- Community ativa: `v3only`, security level `authPriv` (autenticação SHA1 + criptografia AES).
-- Credenciais reais das senhas guardadas separadamente em gerenciador de senhas (não versionar em texto puro no git).
+## Stack
 
-**Parâmetros para configurar no Zabbix:**
-- Versão: SNMPv3
-- Security level: authPriv
-- Security name: v3only
-- Authentication protocol: SHA1
-- Privacy protocol: AES
+- Terraform (HCL)
+- LocalStack, simulando os serviços AWS localmente
+- Provider hashicorp/aws
 
-### 2026-08-19 — NTP
-Objetivo: sincronismo de horário confiável para consistência de timestamps em logs.
+## Como rodar
 
-```
-/system ntp client
-set enabled=yes primary-ntp=200.160.7.186 secondary-ntp=200.192.232.8
-```
+Pré-requisitos: Docker, Terraform, AWS CLI.
 
-- Servidores: `a.ntp.br` (200.160.7.186) e `b.ntp.br` (200.192.232.8) — NIC.br.
-- Nessa versão (6.49.20), o campo `primary-ntp`/`secondary-ntp` aceita apenas IP, não hostname.
-- Status confirmado: `active-server: 200.160.7.186`, sincronizado com sucesso.
+docker compose up -d
+terraform init
+terraform plan
+terraform apply -auto-approve
+terraform output
+aws --endpoint-url=http://localhost:4566 ec2 describe-instances --region us-east-1
+terraform destroy -auto-approve
 
-## Configuração base (defconf)
+## Validação de ponta a ponta
 
-O roteador partiu da configuração padrão de fábrica do RouterOS, com os seguintes ajustes de segurança já presentes desde o início:
+O ciclo completo (subir, planejar, aplicar, validar, destruir) foi testado e comprovado: 15 recursos provisionados com sucesso, outputs corretos, depois destruídos limpo.
 
-```
-/ip service
-set telnet disabled=yes
-set ftp disabled=yes
-set www disabled=yes
-set api disabled=yes
-set api-ssl disabled=yes
-set ssh address=192.168.88.0/24
-set winbox address=192.168.88.0/24
-```
+### 1. LocalStack rodando
 
-- Rede LAN: `192.168.88.0/24`, gateway `192.168.88.1`, DHCP pool `.10–.254`.
-- Firewall: regras padrão defconf (accept established/related, drop invalid, accept ICMP, drop tudo que não vem da LAN na chain input; fasttrack + accept established/related + drop invalid + drop tráfego novo da WAN sem DSTNAT na chain forward).
-- NAT: masquerade de saída pela interface WAN.
-- Timezone: America/Bahia.
+![LocalStack rodando](assets/01-localstack-running.png)
 
-## Pendências / próximos passos planejados
+### 2. Terraform init + plan
 
-- [ ] Renomear usuário `admin` padrão / criar usuário nomeado com senha forte
-- [ ] Regras de firewall para proteção contra brute-force (SSH/Winbox) com address-list em estágios
-- [ ] Logging (`log=yes`) nas regras de drop do firewall (input e forward)
-- [ ] Backup automático via script + scheduler, com envio para local externo
-- [ ] Bloqueio de bogons/IPs privados reservados vindos da interface WAN
-- [ ] Avaliar migração futura para RouterOS 7.x (branch diferente, exige revisão de sintaxe em SNMP e NTP)
+![Terraform init e plan](assets/02-terraform-init-plan.png)
 
-## Notas
+### 3. Resumo do plano
 
-- Este equipamento é usado exclusivamente como ambiente de testes (homelab). Mudanças validadas aqui **não são aplicadas automaticamente** nos equipamentos de produção da rede.
-- Nunca versionar senhas reais neste repositório — usar placeholders (`<AUTH_PASSWORD>`, etc.) e manter as credenciais em um gerenciador de senhas.
+Plan: 15 to add, 0 to change, 0 to destroy
+
+![Resumo do plano](assets/03-plan-summary.png)
+
+### 4. Apply completo
+
+Apply complete! Resources: 15 added, 0 changed, 0 destroyed
+
+![Apply completo](assets/04-terraform-apply-complete.png)
+
+### 5. Validação direta no LocalStack
+
+![Validação no LocalStack](assets/05-localstack-validation.png)
+
+### 6. Destroy completo
+
+Destroy complete! Resources: 15 destroyed
+
+![Destroy completo](assets/06-terraform-destroy-complete.png)
+
+## Próximos passos
+
+- [ ] Testes automatizados com Terratest
+- [ ] Pipeline de CI via GitHub Actions (terraform validate/plan + testes a cada push)
