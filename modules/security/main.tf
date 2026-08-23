@@ -3,7 +3,7 @@
 resource "aws_security_group" "web" {
   name        = "${var.project_name}-web-sg"
   description = "Permite SSH restrito e trafego web de saida"
-  vpc_id      = aws_vpc.main.id
+  vpc_id      = var.vpc_id
 
   ingress {
     description = "SSH apenas do CIDR autorizado"

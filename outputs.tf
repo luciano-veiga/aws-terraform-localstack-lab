@@ -1,20 +1,24 @@
 output "vpc_id" {
   description = "ID da VPC criada"
-  value       = aws_vpc.main.id
+  value       = module.network.vpc_id
 }
 
 output "public_subnet_id" {
-  value = aws_subnet.public.id
+  description = "ID da subnet pública"
+  value       = module.network.public_subnet_id
 }
 
 output "private_subnet_id" {
-  value = aws_subnet.private.id
+  description = "ID da subnet privada"
+  value       = module.network.private_subnet_id
 }
 
 output "instance_id" {
-  value = aws_instance.web.id
+  description = "ID da instância EC2 criada"
+  value       = module.compute.instance_id
 }
 
 output "s3_bucket_name" {
-  value = aws_s3_bucket.app_data.bucket
+  description = "Nome do bucket S3 criado"
+  value       = module.storage.bucket_name
 }

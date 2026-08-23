@@ -31,8 +31,8 @@ resource "aws_iam_role_policy" "s3_read_only" {
           "s3:ListBucket"
         ]
         Resource = [
-          aws_s3_bucket.app_data.arn,
-          "${aws_s3_bucket.app_data.arn}/*"
+          var.s3_bucket_arn,
+          "${var.s3_bucket_arn}/*"
         ]
       }
     ]

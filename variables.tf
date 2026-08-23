@@ -39,3 +39,9 @@ variable "instance_type" {
   type        = string
   default     = "t2.micro"
 }
+
+variable "ami_id" {
+  description = "ID da AMI para a instância EC2 (placeholder para LocalStack)"
+  type        = string
+  default     = "ami-0c101f26f147fa7fd"
+}
