@@ -2,6 +2,8 @@
 
 Infraestrutura AWS modularizada em Terraform (VPC, EC2, S3, IAM, Security Groups), provisionada e validada localmente contra o LocalStack antes de qualquer custo em nuvem real.
 
+> **Qual lab AWS é este?** Este é o lab 100% local com LocalStack, sem conta AWS e sem custo. Para labs por serviço na AWS real (com custo potencial), veja o [aws-infra-labs](https://github.com/luciano-veiga/aws-infra-labs).
+
 ## Arquitetura
 
 A infraestrutura é dividida em cinco módulos, cada um responsável por um domínio:
@@ -80,3 +82,29 @@ Destroy complete! Resources: 15 destroyed
 
 - [ ] Testes automatizados com Terratest
 - [ ] Pipeline de CI via GitHub Actions (terraform validate/plan + testes a cada push)
+
+## O que este projeto prova
+
+Terraform modular (network, security, storage, IAM e compute) validado localmente contra o LocalStack, sem custo na AWS real.
+
+## Como funciona
+
+Um `main.tf` na raiz orquestra os cinco módulos, passando outputs de um como inputs de outro; o LocalStack simula os serviços AWS (detalhes em "Arquitetura" e "Como rodar").
+
+## Evidências
+
+Validação local documentada neste README, com os comandos de verificação via AWS CLI contra o endpoint do LocalStack.
+
+## Limitações
+
+LocalStack simula a AWS, mas não é idêntico à nuvem real; comportamentos podem diferir ao aplicar numa conta de verdade.
+
+## Status
+
+Laboratório local em evolução.
+
+## Autor
+
+Feito por **Luciano Veiga** — Redes, Cloud e Segurança.
+
+*Redes inteligentes. Pessoas conectadas.*
